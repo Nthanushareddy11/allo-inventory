@@ -30,6 +30,35 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  // Lazy expiry cleanup: release any expired reservations for this stock row
+  // before attempting to reserve. This returns held units to available stock
+  // without needing a cron job — expired stock frees itself on the next attempt.
+  await prisma.$transaction(async (tx) => {
+    const expired = await tx.$queryRaw<
+      Array<{ id: string; units: number }>
+    >`
+      SELECT id, units FROM "Reservation"
+      WHERE  "productId"   = ${productId}
+        AND  "warehouseId" = ${warehouseId}
+        AND  status        = 'PENDING'
+        AND  "expiresAt"   < NOW()
+      FOR UPDATE SKIP LOCKED
+    `;
+    if (expired.length === 0) return;
+    for (const r of expired) {
+      await tx.$executeRaw`
+        UPDATE "Stock"
+        SET    "reservedUnits" = GREATEST("reservedUnits" - ${r.units}, 0)
+        WHERE  "productId"    = ${productId}
+          AND  "warehouseId"  = ${warehouseId}
+      `;
+    }
+    await tx.reservation.updateMany({
+      where: { id: { in: expired.map((r) => r.id) } },
+      data: { status: "RELEASED" },
+    });
+  });
+
   try {
     const reservation = await prisma.$transaction(async (tx) => {
       // Atomic increment: only succeeds when (totalUnits - reservedUnits) >= units.

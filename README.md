@@ -80,13 +80,13 @@ Redis adds a deployment dependency and introduces failure modes (lock TTL, Redis
 
 ### Reservation expiry
 
-Three-layer defence-in-depth strategy:
+Two-layer strategy:
 
-1. **Vercel Cron** (`vercel.json`) — calls `GET /api/cron/expire` every minute. The endpoint is protected by a `CRON_SECRET` bearer token. In Vercel's environment, Vercel itself calls this with the correct `Authorization` header automatically.
+1. **Lazy cleanup on reserve** — before every `POST /api/reservations`, we release any expired PENDING reservations for that specific product/warehouse row (using `FOR UPDATE SKIP LOCKED` to avoid races with concurrent cleanup). This means stock is freed automatically the next time someone tries to buy the same item — no background job required.
 
-2. **`FOR UPDATE SKIP LOCKED` in cleanup** — if two cron invocations overlap (e.g. a slow run from the previous minute is still running when the next fires), each transaction locks only rows that aren't already locked by the other. No double-release, no deadlock.
+2. **Hard expiry check on confirm** — `POST /reservations/:id/confirm` checks `expiresAt < now` directly and returns `410 Gone` even if the background cleanup hasn't run yet. Clients always get the correct answer regardless of cleanup timing.
 
-3. **Lazy expiry check on confirm** — even if the cron hasn't run yet, `POST /reservations/:id/confirm` checks `expiresAt < now` before updating stock and returns `410 Gone` immediately. The client always gets the correct answer.
+The `/api/cron/expire` endpoint is also included in the codebase for completeness. It can be wired to an external scheduler (e.g. [cron-job.org](https://cron-job.org) — free, no sign-up) if a global sweep is preferred. It's not active in the current Vercel deployment because the Hobby plan restricts crons to once per day, which is too infrequent for 10-minute reservation windows.
 
 ### Stock accounting
 
