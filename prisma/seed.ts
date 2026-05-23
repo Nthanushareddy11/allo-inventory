@@ -5,99 +5,132 @@ const prisma = new PrismaClient();
 async function main() {
   console.log("Seeding database...");
 
-  // Clean up in reverse dependency order
   await prisma.reservation.deleteMany();
   await prisma.stock.deleteMany();
   await prisma.product.deleteMany();
   await prisma.warehouse.deleteMany();
 
-  const london = await prisma.warehouse.create({
-    data: { name: "London", location: "United Kingdom" },
+  const mumbai = await prisma.warehouse.create({
+    data: { name: "Mumbai", location: "Maharashtra" },
   });
 
-  const berlin = await prisma.warehouse.create({
-    data: { name: "Berlin", location: "Germany" },
+  const delhi = await prisma.warehouse.create({
+    data: { name: "Delhi", location: "Delhi NCR" },
   });
 
-  const headphones = await prisma.product.create({
+  const bangalore = await prisma.warehouse.create({
+    data: { name: "Bangalore", location: "Karnataka" },
+  });
+
+  const bpMonitor = await prisma.product.create({
     data: {
-      name: "Wireless Headphones",
+      name: "Digital BP Monitor",
       description:
-        "Over-ear noise-cancelling headphones with 40h battery life.",
-      price: 149.99,
-      imageUrl: null,
+        "Automatic upper-arm blood pressure monitor with irregular heartbeat detection and memory for 2 users.",
+      price: 2499,
     },
   });
 
-  const hub = await prisma.product.create({
+  const oximeter = await prisma.product.create({
     data: {
-      name: "USB-C Hub (7-in-1)",
+      name: "Pulse Oximeter",
       description:
-        "HDMI 4K, 100W PD, SD card reader, 3× USB-A, 1× USB-C data.",
-      price: 49.99,
-      imageUrl: null,
+        "Fingertip SpO2 and pulse rate monitor. Results in under 10 seconds. Includes lanyard and batteries.",
+      price: 899,
     },
   });
 
-  const keyboard = await prisma.product.create({
+  const glucometer = await prisma.product.create({
     data: {
-      name: "Mechanical Keyboard",
+      name: "Glucometer Kit",
       description:
-        "Tenkeyless layout, hot-swap sockets, RGB per-key backlighting.",
-      price: 129.0,
-      imageUrl: null,
+        "Blood glucose monitoring system with 25 test strips, lancing device, and 10 lancets.",
+      price: 1299,
     },
   });
 
-  const monitor = await prisma.product.create({
+  const thermometer = await prisma.product.create({
     data: {
-      name: '27" IPS Monitor',
-      description: "2560×1440, 144 Hz, 1ms GTG, USB-C 65W PD.",
-      price: 399.0,
-      imageUrl: null,
+      name: "Infrared Thermometer",
+      description:
+        "Non-contact forehead thermometer. Fever alert, 1-second reading, 32-memory recall.",
+      price: 799,
     },
   });
 
-  // Stock levels — chosen to create interesting edge cases:
-  // keyboard in Berlin: 0 (out of stock); hub in London: 2 (low stock)
+  const nebulizer = await prisma.product.create({
+    data: {
+      name: "Mesh Nebulizer",
+      description:
+        "Portable silent mesh nebulizer for asthma and respiratory care. USB-C rechargeable.",
+      price: 3499,
+    },
+  });
+
+  const firstAid = await prisma.product.create({
+    data: {
+      name: "First Aid Kit (85-piece)",
+      description:
+        "OSHA-compliant kit for home and travel. Includes bandages, antiseptic wipes, gloves, and CPR mask.",
+      price: 599,
+    },
+  });
+
+  // Stock levels — varied to create interesting edge cases:
+  // thermometer in Bangalore: 0 (out of stock)
+  // nebulizer in Delhi: 1 (last unit)
   const stockData = [
-    { productId: headphones.id, warehouseId: london.id, totalUnits: 8 },
-    { productId: headphones.id, warehouseId: berlin.id, totalUnits: 5 },
-    { productId: hub.id, warehouseId: london.id, totalUnits: 2 },
-    { productId: hub.id, warehouseId: berlin.id, totalUnits: 12 },
-    { productId: keyboard.id, warehouseId: london.id, totalUnits: 4 },
-    { productId: keyboard.id, warehouseId: berlin.id, totalUnits: 0 },
-    { productId: monitor.id, warehouseId: london.id, totalUnits: 1 },
-    { productId: monitor.id, warehouseId: berlin.id, totalUnits: 3 },
+    { productId: bpMonitor.id, warehouseId: mumbai.id, totalUnits: 12 },
+    { productId: bpMonitor.id, warehouseId: delhi.id, totalUnits: 8 },
+    { productId: bpMonitor.id, warehouseId: bangalore.id, totalUnits: 5 },
+
+    { productId: oximeter.id, warehouseId: mumbai.id, totalUnits: 20 },
+    { productId: oximeter.id, warehouseId: delhi.id, totalUnits: 15 },
+    { productId: oximeter.id, warehouseId: bangalore.id, totalUnits: 3 },
+
+    { productId: glucometer.id, warehouseId: mumbai.id, totalUnits: 6 },
+    { productId: glucometer.id, warehouseId: delhi.id, totalUnits: 9 },
+    { productId: glucometer.id, warehouseId: bangalore.id, totalUnits: 4 },
+
+    { productId: thermometer.id, warehouseId: mumbai.id, totalUnits: 7 },
+    { productId: thermometer.id, warehouseId: delhi.id, totalUnits: 2 },
+    { productId: thermometer.id, warehouseId: bangalore.id, totalUnits: 0 },
+
+    { productId: nebulizer.id, warehouseId: mumbai.id, totalUnits: 4 },
+    { productId: nebulizer.id, warehouseId: delhi.id, totalUnits: 1 },
+    { productId: nebulizer.id, warehouseId: bangalore.id, totalUnits: 6 },
+
+    { productId: firstAid.id, warehouseId: mumbai.id, totalUnits: 30 },
+    { productId: firstAid.id, warehouseId: delhi.id, totalUnits: 25 },
+    { productId: firstAid.id, warehouseId: bangalore.id, totalUnits: 18 },
   ];
 
   for (const s of stockData) {
     await prisma.stock.create({ data: s });
   }
 
-  // Seed one already-confirmed reservation to show history
+  // One confirmed reservation to show history
   await prisma.$executeRaw`
     UPDATE "Stock"
-    SET "reservedUnits" = 0,
-        "totalUnits"    = "totalUnits" - 1
-    WHERE "productId"   = ${headphones.id}
-      AND "warehouseId" = ${london.id}
+    SET "totalUnits" = "totalUnits" - 1
+    WHERE "productId"   = ${oximeter.id}
+      AND "warehouseId" = ${mumbai.id}
   `;
 
   await prisma.reservation.create({
     data: {
-      productId: headphones.id,
-      warehouseId: london.id,
+      productId: oximeter.id,
+      warehouseId: mumbai.id,
       units: 1,
       status: "CONFIRMED",
-      expiresAt: new Date(Date.now() - 5 * 60 * 1000), // already past
+      expiresAt: new Date(Date.now() - 5 * 60 * 1000),
     },
   });
 
   console.log("Seed complete.");
-  console.log(`  Warehouses: ${london.name}, ${berlin.name}`);
+  console.log(`  Warehouses: Mumbai, Delhi, Bangalore`);
   console.log(
-    `  Products: ${headphones.name}, ${hub.name}, ${keyboard.name}, ${monitor.name}`
+    `  Products: BP Monitor, Pulse Oximeter, Glucometer, Thermometer, Nebulizer, First Aid Kit`
   );
 }
 

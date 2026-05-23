@@ -195,11 +195,12 @@ function StockBadge({ available }: { available: number }) {
 
 function getProductEmoji(name: string): string {
   const lower = name.toLowerCase();
-  if (lower.includes("headphone")) return "🎧";
-  if (lower.includes("keyboard")) return "⌨️";
-  if (lower.includes("hub") || lower.includes("usb")) return "🔌";
-  if (lower.includes("monitor") || lower.includes("display")) return "🖥️";
-  if (lower.includes("phone")) return "📱";
-  if (lower.includes("camera")) return "📷";
-  return "📦";
+  if (lower.includes("bp") || lower.includes("blood pressure")) return "🩺";
+  if (lower.includes("oximeter")) return "🫀";
+  if (lower.includes("glucometer") || lower.includes("glucose")) return "💉";
+  if (lower.includes("thermometer")) return "🌡️";
+  if (lower.includes("nebulizer")) return "💨";
+  if (lower.includes("first aid")) return "🩹";
+  if (lower.includes("weighing") || lower.includes("scale")) return "⚖️";
+  return "💊";
 }
